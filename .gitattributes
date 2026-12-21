@@ -1,0 +1,5 @@
+# Keep shell scripts portable for Android/Linux installers.
+*.sh text eol=lf
+# Normalize text files; preserve binary assets when they are lawfully added.
+*.md text eol=lf
+*.prop text eol=lf

@@ -1,0 +1,34 @@
+# Stock firmware, extracted partitions, and device logs
+Stock_Rom_Files/
+**/super.img
+**/system*.img
+**/vendor*.img
+**/product*.img
+**/boot*.img
+**/vendor_boot*.img
+**/vbmeta*.img
+**/pstore.txt
+pstore.txt
+
+# External extraction/build tools (install separately; see REQUIREMENTS.md)
+lpunpack-master/
+lpunpack_and_lpmake-android11/
+
+# Proprietary local camera payload and generated packages.
+# These patterns leave project-authored module metadata/scripts in
+# X6837_StockCamera_KSU/ visible to Git.
+*.apk
+*.apk.idsig
+*.so
+*.zip
+*.jks
+*.keystore
+
+# Android build and editor output
+out/
+build/
+.gradle/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
