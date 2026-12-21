@@ -51,3 +51,5 @@ This is an independent compatibility and research project. It does not claim own
 Contributions should focus on project-authored documentation, installer scripts, and reproducible patches. Avoid speculative permissions, framework/vendor files, or device properties. Issue reports should include device, ROM/Android version, module version, steps, and verification evidence. Redact personal information from logs. Label untested behavior clearly and avoid unsupported performance or compatibility claims.
 
 This is an experimental Android systemless module. Keep a recovery path and avoid packages from unknown sources. Report suspected security issues privately to the maintainer, with personal data redacted. No dedicated security contact is configured. Never share the private APK signing key.
+# X6837_StockCamera
+An experimental compatibility project for the Infinix HOT 40 Pro (X6837) stock camera app
