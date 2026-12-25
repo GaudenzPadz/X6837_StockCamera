@@ -1,6 +1,6 @@
 id=x6837_stock_camera_ksu_aosp_test
-name=Infinix Hot 40 Pro Stock Camera (AOSP SDK test, layout adjustment)
-version=1.0.5
-versionCode=6
+name=Infinix Hot 40 Pro Stock Camera (AOSP SDK test, responsive layout)
+version=1.0.8
+versionCode=9
 author=StockCAM project
-description=Experimental test-signed camera APK with adjusted top spacing and dark lower controls.
+description=Experimental test-signed camera APK with toolbar repositioned after dynamic updates.

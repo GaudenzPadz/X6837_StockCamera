@@ -24,6 +24,16 @@ lpunpack_and_lpmake-android11/
 *.jks
 *.keystore
 
+# Offline third-party/reference module extraction and JADX analysis output
+analysis/
+
+# Local device diagnostics, screenshots, dumps, and generated release packages
+logs/
+releases/
+camera-*.xml
+camera-*.png
+camera-*.jpg
+
 # Android build and editor output
 out/
 build/

@@ -1,36 +1,63 @@
 # Progress
 
-Updated: 2026-12-21
+Updated: 2026-12-25
 
-## First repository baseline
+## Current module baseline
 
-The initial Git commit will contain the project documentation and the one canonical module folder, `X6837_StockCamera_KSU/`. Work before that commit is recorded below as pre-repository development history. There are no prior Git commits or published project releases.
+The public repository maintains one module folder: `X6837_StockCamera_KSU/`. The active on-device test module is v1.0.8 / versionCode 9 on the connected Infinix HOT 40 Pro running Android 13 (`Infinix/X6837-OPPJ`, build `260113V567`). The proprietary APK is not editable from this repository; do not make speculative binary or camera-stream changes without a reproducible fault and a rollback plan.
 
-The canonical folder currently has `module.prop` version 1.0.5 / versionCode 6. The APK and native libraries are present locally but excluded from Git by `.gitignore`; only project-authored module metadata and installer checks are intended for the first commit. A fresh clone will need separately and lawfully obtained payload files before packaging an installable module.
+## Device findings
 
-## Pre-repository development history
+- The user confirmed v1.0.7 is active. `adb shell pm path com.transsion.camera` returns `/system_ext/app/TranssionCamera/TranssionCamera.apk`.
+- A direct hash comparison later showed the local APK and device APK matched before preparing v1.0.8.
+- A live UI dump captured while the camera was foreground showed `top_bar_layout_root` at `[0,0][1080,401]`; visible top control children occupied y=280–401. Mode picker begins at y=1839 and bottom bar at y=2006. The device display is 1080 × 2460 at 420 dpi.
+- v1.0.7's calculated toolbar offset was about 60dp, but the row remained visibly low. Inspection found Transsion's `TopBarUpdateHelper` refreshes child translations during top-bar updates. The earlier one-time offset was therefore applied at the wrong stage and did not persist.
+- Direct `adb install -r` is rejected because Android marks the camera package as a persistent app (`INSTALL_FAILED_INVALID_APK: Package com.transsion.camera is a persistent app`). Install/update through the KernelSU module overlay instead.
 
-- Extracted the X6837 dynamic partitions from `super.img` with `lpunpack.py`; extracted `/app/TranssionCamera` from `system_ext_a.img` using `fsck.erofs`.
-- Prepared the camera APK and its 42 ARM64 native libraries locally. Stock `oat` files were omitted. No unverified privileged-permission XML was added.
-- Added KernelSU installer checks for a non-empty APK and all 42 non-empty ARM64 libraries.
-- The initial app crash identified missing `com.transsion.hubsdk.os.TranBuild`, normally supplied by Transsion Hub. Added a minimal compatibility shim so the bundled SDK selects its AOSP verify-key fallback. Test APK builds use a local StockCAM signing key.
-- v1.0.2 resolved the startup crash and was confirmed to open and remain running on the user's phone.
-- v1.0.3 introduced a preview-layout adjustment. The user confirmed the app still worked, but the controls and screen layout remained too compact.
-- v1.0.4 increased preview fill and scaled the controls. It was an intermediate experiment, not a confirmed release.
-- v1.0.5 is the current local baseline. It shifts the top toolbar upward by 50 dp, scales the top/mode/bottom control layers by 15%, places black backgrounds behind the mode and shutter areas, and retains the original 4:3 preview layout without changing stream dimensions.
+## v1.0.8 change
 
-## v1.0.5 verification and open work
+- Reapply the responsive toolbar translation after `TopBarUpdateHelper.update()` finishes its animations and control refresh. This targets the stage that previously reset the position.
+- Preserve display-responsive control scaling and the 4:3 preview layout; do not alter camera stream dimensions.
+- APK was aligned and APK v3 signature verification passed with the established StockCAM test key. The installer checks exact APK bytes and all 42 non-empty ARM64 libraries.
+- Local test ZIP: `Stock_Rom_Files/_tools/releases/test/X6837_StockCamera_KSU_AOSP_Test_v1.0.8.zip`. ZIP integrity passed. Generated packages remain outside Git.
+- v1.0.8 was installed through `/data/adb/ksu/bin/ksud module install` on the connected phone; KernelSU completed payload checks and reported successful installation. After reboot, the active module metadata reports version 1.0.8.
+- Before v1.0.8, visible toolbar items were y=280–401. After v1.0.8, the live UI dump reports `top_bar_container` at `[0,0][1080,232]` and visible setting controls at y=111–232. This is a measured 169px upward move. The full preview surface remains `[0,0][1080,2460]`, and the mode/bottom layout is unchanged.
+- `scripts/dev-ksu.ps1` provides ZIP validation, root `ksud` install, reboot/wait, version verification, camera launch, UI dump/log capture, and disable/uninstall recovery actions. It leaves USB/ADB settings unchanged. Its captures are stored under the ignored `Stock_Rom_Files/_tools/diagnostics/dev-loop/` directory.
 
-- User device configuration: 1080 × 2460, 420 dpi, 411 dp smallest width, rotation 0. The centered front camera cutout needs on-device clearance checking.
-- DEX assembly completed at 6,036,368 bytes. The APK's embedded DEX checksum matched the assembled DEX.
-- APK alignment and v3 signature verification passed. Its certificate SHA-256 matches the earlier test APK signer: `f731b74e10e619e4fa214841454b76f0e32e2ba096e7e98e0d108ee19da890ea`.
-- The v1.0.5 test ZIP passed `zip -T`, had `customize.sh` and `module.prop` at the archive root, and contained 42 ARM64 libraries. It was a local generated artifact, not a public release.
-- v1.0.5 has not been confirmed on-device. ADB was not connected during this workspace pass, so punch-hole spacing, mode transitions, framing, and regressions remain unverified.
-- UI lag remains unresolved. Earlier measurements showed about 81% janky frames, a 40 ms median and 69 ms 90th percentile, and roughly 1 ms GPU time. These measurements suggested UI/CPU work, but no performance change has been verified.
+## Beauty performance investigation (2026-12-25)
 
-## Git and next steps
+- The toolbar positioning is now active and confirmed at `[111,232]`; the prior reason for deferring this issue no longer applies.
+- Switched to BEAUTY and verified it was selected. A short `dumpsys gfxinfo` window showed 107 frames, 68 janky (63.55%), 31 ms median, 65 ms p90, 85 ms p95 and 150 ms p99. A second shorter window showed 26 frames, 17 janky (65.38%), 32 ms median and 77 ms p90. These samples include mode-transition/UI activity and are too brief/noisy to attribute the lag specifically to Beauty processing.
+- There is no stable PHOTO comparison yet: the attempted gfxinfo reset/collection returned zero frames after the camera had fallen into its power-saving screen. Do not claim a Beauty-vs-PHOTO performance delta from these measurements.
+- No reproducible Java crash, native fatal signal, or ANR attributable to the camera was found in the fresh Beauty test log. The user later reported Beauty is working with no noticeable lag after leaving the camera open for a while. This may indicate warm-up/cache effects, but needs cold-versus-warm repeat testing before concluding. Do not apply a performance patch or lower preview/capture resolution based on the earlier short/noisy samples.
 
-- Git is initialized on branch `main`; no initial commit or remote is configured.
-- The source tree should remain one module folder, `X6837_StockCamera_KSU/`, updated in place with future commits. Historical experiment names above are notes, not directories to recreate.
-- Before a future full release, test v1.0.5 on the X6837 for punch-hole clearance, top spacing, 4:3 framing, lower dark panel, camera modes, capture, and stability. Compare lag separately.
-- Confirm distribution rights before publishing any package containing proprietary camera assets. The legal/project boundaries are in README; tool and device prerequisites are in REQUIREMENTS.
+### Reference-module research summary
+
+- The locally inspected reference is an XOS 16 / Infinix Note EDGE (X6887) module, while this target is the X6837 on Android 13. Its app and native-library payload is a different generation; overlapping library names had different sizes or hashes. Do not copy that payload.
+- Its installer targets an older Magisk flow, not this KernelSU module. Its properties are not demonstrated performance fixes for this camera.
+- Its Beauty assets and native dependencies do not establish the cause of X6837 lag. Keep performance work based on matched device traces. The reference archive and detailed notes remain local under ignored `Stock_Rom_Files/_tools/`.
+
+## Preview, video, and toolbar checks (2026-12-25)
+
+- Current UI dump confirms `top_bar_container` at `[0,0][1080,232]` and setting controls at y=111–232. Mode picker and shutter bounds remain in their expected locations. This verifies the v1.0.8 layout change is applied on the active camera screen; the user still needs to judge the status-bar/punch-hole clearance in person.
+- PHOTO with the square capture size selected continues to use a 1080×1080 preview stream; this does not establish that every capture mode uses the same framing/crop.
+- In VIDEO, the UI selection was verified and `dumpsys media.camera` showed a 1920×1080 `SurfaceTexture` preview plus 1920×1080 video-encoder output. The earlier square-photo observations must not be generalized to VIDEO. No stream-size change was made.
+- A controlled recording reached 00:00:53 and camera dumps showed 3,053 frames delivered to the encoder. It was stopped through the camera shutter and returned to the idle VIDEO UI. No camera-attributed fatal exception/ANR was reproduced during this check. This does not rule out the user's intermittent freeze; the resulting clip has not been played back or checked for audio, duration, or dropped-frame defects.
+- Camera/HAL dumps include buffer-error messages associated with the recording stream around stop/teardown. Their exact relation to the report is unproven; retain full timestamped diagnostics and inspect a reproduced freeze before changing the video pipeline.
+- Earlier broad `gfxinfo` figures and the new short Beauty windows are not representative benchmarks; there is not yet a matched PHOTO-vs-BEAUTY frame-timeline/CPU trace.
+
+## Next debugging steps
+
+1. User visually confirms top-control clearance and whether Beauty mode lag is still noticeable.
+2. For any lag comparison, keep the same lens, scene, display conditions, and interaction; collect matched PHOTO/BEAUTY Perfetto frame timeline/CPU traces and mode-specific logs.
+3. For the intermittent video freeze, record a timestamped short clip with audio, check the actual saved clip, and capture logcat plus camera/codec state before, during, and immediately after the freeze. Include selected resolution/FPS and whether another mode switch preceded it.
+4. Only patch the module after a trace ties a fault to project-authored behavior. The current repository has no camera-app source, so an APK/HAL processing fix cannot be responsibly inferred from layout or UI-jank data alone.
+
+## Latest diagnostic pass (2026-12-25)
+
+- Read the local reference notes and diagnostic captures under `Stock_Rom_Files/_tools/diagnostics/`. The reference module is a different XOS16/X6887 generation; no payload or generic property is safe to transplant. It notes Beauty later felt smooth, supporting cold-versus-warm checks before performance tuning.
+- The Beauty UI capture shows Beauty selected and the preview active without a modal/loading overlay. This is consistent with the user's later smooth-beauty report but is not a controlled frame-time benchmark.
+- The prior 53-second recording showed 3,053 encoder frames. Its output still has not been played back to validate continuity/audio. Teardown buffer errors are present but not tied to the reported freeze.
+- A new 20-second video attempt in this session did not create a new MP4, so it is not counted as a valid recording test. Video freeze is not fixed or ruled out.
+- A later rolling gfxinfo sample showed 33.16% janky frames, 18 ms median, and 53 ms p90. It is not comparable to older samples because interaction and collection windows differed; no matched cold/warm Beauty-versus-PHOTO baseline exists.
+- Reconfirmed mode-specific active streams: square PHOTO uses a 1080×1080 preview with 2944×2944 JPEG capture; VIDEO uses a 1920×1080 preview and encoder output. Do not generalize square PHOTO geometry to video.
